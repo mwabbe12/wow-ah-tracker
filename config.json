@@ -1,0 +1,35 @@
+{
+  "wow_forever_dir": "C:/Program Files (x86)/World of Warcraft/_forever_",
+  "database": "wow_ah.sqlite",
+  "snapshot_dir": "snapshots",
+  "snapshot_compress": true,
+  "log_file": "logs/ingest.log",
+  "file_stable_seconds": 20,
+
+  "realm_group": "PvE",
+  "ah_aliases": {
+    "auctionator": {"PvE Horde": "PvE-Horde", "PvE Alliance": "PvE-Alliance"},
+    "cj": {"gm15-Horde": "PvE-Horde", "gm14-Alliance": "PvE-Alliance"}
+  },
+
+  "outlier_cap_copper": 100000000,
+
+  "reports": {
+    "default_ah": "PvE-Horde",
+    "min_days": 3,
+    "min_median_copper": 500,
+    "max_age_days": 7,
+    "min_median_qty": 3,
+    "liquid_min_days": 4,
+    "top": 30,
+    "item_link_template": "https://www.wowhead.com/classic/item={id}"
+  },
+
+  "fees": {
+    "_source": "Cut: 5% faction / 15% neutral (Blackwater), wowfah.com measured 8,149 sales. Deposit = floor(vendor sell price x qty x ratio), at least 1c; faction 12h/24h ratios match 41 of 42 of your own deposits (my_deposits, 2026-12-07). 48h and neutral ratios are from a guide only.",
+    "default_duration_hours": 24,
+    "min_deposit_copper": 1,
+    "faction": {"cut": 0.05, "deposit_ratio": {"12": 0.05, "24": 0.20, "48": 0.60}},
+    "neutral": {"cut": 0.15, "deposit_ratio": {"12": 0.25, "24": 1.00, "48": 3.00}}
+  }
+}

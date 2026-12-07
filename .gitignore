@@ -1,0 +1,7 @@
+snapshots/
+logs/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.lock
+__pycache__/
