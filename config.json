@@ -5,6 +5,8 @@
   "snapshot_compress": true,
   "log_file": "logs/ingest.log",
   "file_stable_seconds": 20,
+  "dashboard_after_ingest": true,
+  "dashboard_file": "dashboard/wow_ah_dashboard.html",
 
   "realm_group": "PvE",
   "ah_aliases": {

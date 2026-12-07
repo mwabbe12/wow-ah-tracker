@@ -5,3 +5,5 @@ logs/
 *.sqlite-shm
 *.lock
 __pycache__/
+dashboard/
+.claude/

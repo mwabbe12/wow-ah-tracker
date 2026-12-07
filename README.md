@@ -112,6 +112,32 @@ Vendor prices come from TradeSkillMaster's item cache, which covers 7,362
 items. Items without a vendor price show "no vendor price: deposit not
 counted".
 
+## Dashboard
+
+```
+python ah_dashboard.py --open
+```
+
+This writes `dashboard/wow_ah_dashboard.html`: one self-contained page (about 10 MB) with no web
+requests, so it works offline. The ingest rebuilds it whenever new prices come in
+(`dashboard_after_ingest` and `dashboard_file` in `config.json`), so the scheduled task keeps it
+current: just reload the page. It holds item prices only, but keep it local all the same
+(`dashboard/` is git-ignored).
+
+- **Filters** in one row: auction house, min days, min median price (`5s`, `1g20s`), min median
+  quantity, seen within N days, auction length (for the deposit).
+- **Price chart** for the selected item: the daily low as a line, the day's low-to-high range as a
+  pale band, the "median before" reference line, a faint line across days with no scan, and a log
+  scale for items whose price swings a lot (picked automatically, toggle it). Hover or use the
+  arrow keys for date, low, high, quantity and source. Below it, quantity listed per day, and a
+  table view.
+- **Buy-low table**: same logic as `ah_report.py buylow`, sorted by profit per unit by default
+  (resale at the median, after the AH cut and deposit). Click a column to sort, click a row to
+  chart it. Sorting by "Below" puts cheap junk that crashed from a few gold to 1s on top.
+- **Search** any item with prices, by name or item ID.
+- **Scan coverage**: items priced per day, to see gaps in your scans.
+- Light and dark follow the system; the Theme button overrides it.
+
 ## Database schema (`wow_ah.sqlite`)
 
 Days are UTC days since 1970-01-01 (`date` is the same as `YYYY-MM-DD`).

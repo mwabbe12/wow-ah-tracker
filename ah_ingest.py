@@ -203,6 +203,14 @@ def run(cfg, force=False):
     con.commit()
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()
+    if (changed_prices or force) and cfg.get("dashboard_after_ingest", True):
+        try:
+            import ah_dashboard
+            t0 = time.time()
+            out = ah_dashboard.write_dashboard(cfg)
+            log.info("rebuilt dashboard %s in %.1fs", out, time.time() - t0)
+        except Exception as e:  # the dashboard must never break an ingest
+            log.warning("dashboard rebuild failed: %s", e)
     return ingest_id, n_ingested, problems
 
 
