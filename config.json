@@ -36,7 +36,7 @@
       "Meat & fish": [7, 8], "Food": [0, 5], "Bandage": [0, 7], "Scroll": [0, 4]
     },
     "default_on": ["Cloth", "Leather", "Metal & Stone", "Herb", "Potion", "Elixir", "Flask"],
-    "raid_reset_weekday": null,
+    "raid_reset_weekday": "Tue",
     "window_days": 56,
     "min_weeks": 2,
     "max_median_copper": 1000000
