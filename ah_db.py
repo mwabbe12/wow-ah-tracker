@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS items (
     quality       INTEGER,
     item_class    INTEGER,
     item_level    INTEGER,
-    updated_at    INTEGER
+    updated_at    INTEGER,
+    item_subclass INTEGER                  -- with item_class: AH category (7/5 cloth, 0/1 potion...)
 );
 
 CREATE TABLE IF NOT EXISTS suffix_names (
@@ -352,6 +353,10 @@ def connect(path):
 def init_db(con):
     con.executescript(SCHEMA)
     con.executescript(DAILY_BEST_TABLE)
+    # Columns added after the first release: add them to an existing database.
+    have = {r[1] for r in con.execute("PRAGMA table_info(items)")}
+    if "item_subclass" not in have:
+        con.execute("ALTER TABLE items ADD COLUMN item_subclass INTEGER")
     for name, sql in VIEWS.items():
         con.execute(f"DROP VIEW IF EXISTS {name}")
         con.execute(f"CREATE VIEW {name} AS {sql}")
@@ -496,10 +501,12 @@ def write_items(con, items):
                          prio=NAME_PRIORITY.get(r.get("name_source"), 9),
                          vendor_sell=r.get("vendor_sell"), max_stack=r.get("max_stack"),
                          quality=r.get("quality"), item_class=r.get("item_class"),
-                         item_level=r.get("item_level"), now=now))
+                         item_level=r.get("item_level"), item_subclass=r.get("item_subclass"), now=now))
     con.executemany(
-        """INSERT INTO items VALUES (:item_id,:name,:name_source,:prio,:vendor_sell,:max_stack,:quality,
-                                     :item_class,:item_level,:now)
+        """INSERT INTO items (item_id, name, name_source, name_priority, vendor_sell, max_stack, quality,
+                              item_class, item_level, updated_at, item_subclass)
+           VALUES (:item_id,:name,:name_source,:prio,:vendor_sell,:max_stack,:quality,
+                   :item_class,:item_level,:now,:item_subclass)
            ON CONFLICT (item_id) DO UPDATE SET
              name = CASE WHEN excluded.name IS NOT NULL AND (name IS NULL OR excluded.name_priority <= name_priority)
                          THEN excluded.name ELSE name END,
@@ -512,6 +519,7 @@ def write_items(con, items):
              quality = COALESCE(excluded.quality, quality),
              item_class = COALESCE(excluded.item_class, item_class),
              item_level = COALESCE(excluded.item_level, item_level),
+             item_subclass = COALESCE(excluded.item_subclass, item_subclass),
              updated_at = excluded.updated_at""", rows)
 
 

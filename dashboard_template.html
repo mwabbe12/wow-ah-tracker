@@ -12,6 +12,7 @@
   --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
   --series-1: #257de0; --wash: rgba(37,125,224,0.10); --hover: rgba(11,11,11,0.04);
   --good: #006c10;
+  --div-neg: #257de0; --div-pos: #ec4647; --div-mid: #efefef;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .viz-root {
@@ -21,6 +22,7 @@
     --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
     --series-1: #338ced; --wash: rgba(51,140,237,0.14); --hover: rgba(255,255,255,0.05);
     --good: #53c556;
+    --div-neg: #338ced; --div-pos: #eb6263; --div-mid: #383838;
   }
 }
 :root[data-theme="dark"] .viz-root {
@@ -30,6 +32,7 @@
   --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
   --series-1: #338ced; --wash: rgba(51,140,237,0.14); --hover: rgba(255,255,255,0.05);
   --good: #53c556;
+  --div-neg: #338ced; --div-pos: #eb6263; --div-mid: #383838;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -109,6 +112,33 @@ td { font-variant-numeric: tabular-nums; }
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
 .toolbar label { display: flex; gap: 5px; align-items: center; }
 .warn { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin: -2px 0 12px; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px;
+  font-weight: 600; color: var(--text-secondary); }
+.tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--series-1); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips label { display: inline-flex; gap: 5px; align-items: center; padding: 3px 9px; border: 1px solid var(--border);
+  border-radius: 999px; font-size: 12px; color: var(--text-primary); cursor: pointer; background: var(--surface-1); }
+.chips input { margin: 0; }
+.chips label:has(input:checked) { background: var(--wash); border-color: var(--series-1); }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 10px; }
+.ctl > label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-secondary); }
+.ctl input[type=number] { width: 70px; }
+.ctl input.money { width: 90px; }
+td.hm { text-align: center; min-width: 50px; padding: 4px 3px; font-size: 12px; }
+td.hm span { display: block; border-radius: 4px; padding: 3px 0; }
+td.hm .weak { color: var(--text-secondary); background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--grid) 4px 5px); }
+td.hm .none { color: var(--text-secondary); }
+th.reset { box-shadow: inset 0 -2px 0 var(--text-secondary); }
+.legend { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 8px; }
+.legend .sw { display: inline-flex; gap: 2px; }
+.legend .sw i { width: 18px; height: 12px; border-radius: 3px; display: inline-block; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 860px) { .pair { grid-template-columns: 1fr; } }
+.bar.neg { fill: var(--div-neg); }
+.bar.posv { fill: var(--div-pos); }
+.obs { fill: var(--text-secondary); stroke: var(--surface-1); stroke-width: 2; }
+.zero { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
 </style>
 </head>
 <body>
@@ -127,7 +157,7 @@ td { font-variant-numeric: tabular-nums; }
     <label>Min median price<input id="f-med" class="money" type="text" placeholder="5s"></label>
     <label>Min median qty<input id="f-qty" type="number" min="0" step="1"></label>
     <label>Seen within (days)<input id="f-age" type="number" min="1" step="1"></label>
-    <label>Auction length<select id="f-dur"><option>12</option><option>24</option><option>48</option></select></label>
+    <label>Auction length<select id="f-dur"><option value="2">2 h</option><option value="8">8 h</option><option value="24">24 h</option></select></label>
     <label class="search">Find an item
       <input id="f-search" type="search" placeholder="Name or item ID" autocomplete="off" aria-autocomplete="list">
       <div class="suggest" id="suggest" hidden role="listbox"></div>
@@ -151,11 +181,55 @@ td { font-variant-numeric: tabular-nums; }
     <div class="chart" id="price-chart"></div>
     <div class="chart-title">Quantity listed (average over the day's scans)</div>
     <div class="chart" id="qty-chart"></div>
+    <div class="pair">
+      <div>
+        <div class="chart-title" id="wd-title">By weekday: day's low vs the item's price that week</div>
+        <div class="chart" id="wd-chart"></div>
+      </div>
+      <div>
+        <div class="chart-title" id="hod-title">By hour of day (ForeverForge, your PC's time, last 14 days)</div>
+        <div class="chart" id="hod-chart"></div>
+      </div>
+    </div>
     <div id="item-table" hidden></div>
     <div class="warn" id="item-warn"></div>
   </section>
 
-  <section class="card">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-buylow" aria-selected="true">Buy-low list</button>
+    <button type="button" role="tab" id="tab-cycles" aria-selected="false">Weekly cycles</button>
+  </div>
+
+  <section class="card" id="cycles-card" hidden>
+    <div class="head">
+      <h2>Weekly cycles: materials and consumables</h2>
+      <span class="sub" id="cy-sub"></span>
+    </div>
+    <div class="ctl">
+      <div class="chips" id="cy-cats" role="group" aria-label="Categories"></div>
+    </div>
+    <div class="ctl">
+      <label>Max usual price<input id="cy-max" class="money" type="text" placeholder="100g"></label>
+      <label>Min weeks per day<input id="cy-weeks" type="number" min="1" step="1"></label>
+      <label>Min swing %<input id="cy-swing" type="number" min="0" step="1" value="0"></label>
+      <label>Raid reset day<select id="cy-reset"><option value="">not set</option>
+        <option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option></select></label>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span>Cheaper than usual</span>
+      <span class="sw"><i id="lg-n3"></i><i id="lg-n2"></i><i id="lg-n1"></i><i id="lg-0"></i><i id="lg-p1"></i><i id="lg-p2"></i><i id="lg-p3"></i></span>
+      <span>dearer</span>
+      <span>· striped = seen on fewer weeks than the minimum · blank = never scanned that weekday</span>
+    </div>
+    <div class="scroll"><table id="cy"></table></div>
+    <div class="warn" id="cy-warn"></div>
+    <div class="warn">Each weekday cell = median, over the weeks seen, of that day's low divided by the median low of the
+      surrounding week (so a price that drifts up or down over a month does not look like a weekday effect). Buy and
+      sell days are the cheapest and dearest weekdays seen on at least the minimum weeks. Flip = buy one at the usual price
+      on the buy day, sell on the sell day, after the AH cut and deposit. Weekdays are UTC days.</div>
+  </section>
+
+  <section class="card" id="buylow-card">
     <div class="head">
       <h2>Buy-low candidates</h2>
       <span class="sub" id="bl-sub"></span>
@@ -252,7 +326,7 @@ function itemName(item, suffix, src) {
 
 // ---------------------------------------------------------------- state
 const state = {
-  ah: null, sort: { key: "profit", asc: false }, sel: null,
+  ah: null, sort: { key: "profit", asc: false }, sel: null, tab: "buylow", cySort: { key: "profit", asc: false },
   log: null, showTable: false,
 };
 const $ = (id) => document.getElementById(id);
@@ -433,7 +507,7 @@ function selectSeries(key, scroll) {
   state.sel = key;
   state.log = null;  // re-pick per item
   renderItem();
-  document.querySelectorAll("#bl tbody tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.key === key));
+  document.querySelectorAll("#bl tbody tr, #cy tbody tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.key === key));
   if (scroll) $("item-card").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -446,6 +520,7 @@ function renderItem() {
     $("item-link").textContent = ""; $("item-link").removeAttribute("href");
     $("price-chart").replaceChildren(el("div", { class: "empty", text: "No item selected" }));
     $("qty-chart").replaceChildren(); $("item-table").replaceChildren(); $("item-warn").textContent = "";
+    $("wd-chart").replaceChildren(); $("hod-chart").replaceChildren();
     return;
   }
   const [item, suffix] = state.sel.split(":").map(Number);
@@ -465,6 +540,7 @@ function renderItem() {
     label: "Quantity listed per day", empty: "No quantity recorded for this item", height: 120, r: cand ? 120 : 16, xLabels: false,
     rows: (p) => [["qty listed", p.q.toLocaleString("en-US"), true], ["low", money(p.lo)]],
   });
+  drawWeekday(state.sel); drawHod(state.sel);
   const t = $("item-table"); t.replaceChildren();
   t.hidden = !state.showTable;
   $("opt-table").textContent = state.showTable ? "Hide table" : "Show table";
@@ -610,8 +686,265 @@ function doSearch() {
   box.hidden = false;
 }
 
+// ---------------------------------------------------------------- weekly cycles
+const CY = DATA.cycles || { cats: [], default_on: [], window: 56, min_weeks: 2, max_median: 1000000, reset: null };
+const WD_ORDER_MON = [1, 2, 3, 4, 5, 6, 0];
+function median(a) {
+  if (!a.length) return null;
+  const s = a.slice().sort((x, y) => x - y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function wdOrder() {
+  const r = $("cy-reset").value;
+  const start = r ? WD.indexOf(r) : 1;
+  return Array.from({ length: 7 }, (_, i) => (start + i) % 7);
+}
+let cyCache = { ah: null, stats: {} };
+// Per series: weekday index = median over weeks of (day's low / median low of the days within +-3, else +-7).
+function cycleStats(key) {
+  const a = ahData();
+  if (cyCache.ah !== a.key) cyCache = { ah: a.key, stats: {} };
+  if (key in cyCache.stats) return cyCache.stats[key];
+  const s = a.series[key];
+  let out = null;
+  if (s) {
+    const pts = seriesPoints(s).filter((p) => p.day >= TODAY - CY.window && p.lo > 0);
+    const byWd = Array.from({ length: 7 }, () => []);
+    for (const p of pts) {
+      let near = pts.filter((q) => Math.abs(q.day - p.day) <= 3);
+      if (near.length < 3) near = pts.filter((q) => Math.abs(q.day - p.day) <= 7);
+      if (near.length < 3) continue;
+      const ref = median(near.map((q) => q.lo));
+      if (ref > 0) byWd[new Date(p.day * 86400000).getUTCDay()].push({ day: p.day, r: p.lo / ref, lo: p.lo });
+    }
+    const wd = byWd.map((obs) => ({ obs, n: obs.length, idx: obs.length ? median(obs.map((o) => o.r)) : null }));
+    const recent = pts.filter((p) => p.day >= TODAY - 14);
+    const last = pts[pts.length - 1];
+    out = { wd, base: median((recent.length ? recent : pts).map((p) => p.lo)),
+            latestLow: last ? last.lo : null, latestDay: last ? last.day : null,
+            qty: median(pts.map((p) => p.q).filter((q) => q != null)), nDays: pts.length };
+  }
+  cyCache.stats[key] = out;
+  return out;
+}
+function flipFor(st, item, minWeeks, hours) {
+  const ok = st.wd.map((w, i) => ({ i, ...w })).filter((w) => w.n >= minWeeks && w.idx != null);
+  if (ok.length < 2 || !st.base) return null;
+  const buy = ok.reduce((m, w) => (w.idx < m.idx ? w : m)), sell = ok.reduce((m, w) => (w.idx > m.idx ? w : m));
+  const dep = deposit(item, 1, hours);
+  return { buy: buy.i, sell: sell.i, swing: sell.idx - buy.idx, weeks: Math.min(buy.n, sell.n), dep,
+           profit: st.base * sell.idx * (1 - fees().cut) - (dep || 0) - st.base * buy.idx };
+}
+function heatStyle(pct) {  // pct = index - 1; stepped diverging fill
+  const a = Math.abs(pct), step = a < 0.02 ? 0 : a < 0.05 ? 1 : a < 0.10 ? 2 : 3;
+  if (!step) return "background: var(--div-mid)";
+  const mix = [0, 22, 42, 62][step];
+  return `background: color-mix(in oklab, var(${pct < 0 ? "--div-neg" : "--div-pos"}) ${mix}%, var(--div-mid))`;
+}
+function pctText(x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(Math.abs(x) < 0.1 ? 1 : 0) + "%"; }
+
+function cyFilters() {
+  const g = filters();
+  const max = parseMoney($("cy-max").value);
+  const w = $("cy-weeks").value.trim();
+  return { qty: g.qty, age: g.age, dur: g.dur, max: max === null || max === 0 ? CY.max_median : max,
+           weeks: w === "" ? CY.min_weeks : Math.max(1, +w), swing: (+$("cy-swing").value || 0) / 100,
+           cats: new Set([...document.querySelectorAll("#cy-cats input:checked")].map((i) => +i.value)) };
+}
+function cycleRows() {
+  const a = ahData(), f = cyFilters(), rows = [];
+  for (const key of Object.keys(a.series)) {
+    const [item, suffix] = key.split(":").map(Number);
+    if (suffix) continue;
+    const c = DATA.cat[item];
+    if (c === undefined || !f.cats.has(c)) continue;
+    const st = cycleStats(key);
+    if (!st || !st.base || st.base > f.max || st.latestDay < TODAY - f.age || (st.qty || 0) < f.qty) continue;
+    const fl = flipFor(st, item, f.weeks, f.dur);
+    if (f.swing > 0 && (!fl || fl.swing < f.swing)) continue;
+    const rate = a.rates[key];
+    rows.push({ key, item, name: itemName(item, 0, 0), cat: CY.cats[c], st, fl,
+                base: st.base, latest: st.latestLow, swing: fl ? fl.swing : null, profit: fl ? fl.profit : null,
+                weeks: fl ? fl.weeks : 0, qty: st.qty, sell_rate: rate ? rate[0] : null,
+                buyDay: fl ? fl.buy : null, sellDay: fl ? fl.sell : null });
+  }
+  return rows;
+}
+function renderCycles() {
+  if ($("cycles-card").hidden) return;
+  const f = cyFilters(), order = wdOrder(), reset = $("cy-reset").value;
+  const rows = cycleRows();
+  const sk = state.cySort, dir = sk.asc ? 1 : -1;
+  const val = (o) => sk.key.startsWith("wd") ? (o.st.wd[+sk.key.slice(2)].idx ?? null) : o[sk.key];
+  rows.sort((x, y) => { const a = val(x), b = val(y);
+    if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1;
+    return (typeof a === "string" ? a.localeCompare(b) : a - b) * dir; });
+  const shown = rows.slice(0, 400);
+  const withFlip = rows.filter((o) => o.fl).length;
+  $("cy-sub").textContent = `${rows.length.toLocaleString("en-US")} items · ${withFlip.toLocaleString("en-US")} with a buy and sell day seen on ${f.weeks}+ weeks` +
+    (rows.length > shown.length ? ` · showing ${shown.length}` : "");
+  const cols = [["name", "Item", "l"], ["cat", "Category", "l"], ["base", "Usual (14 d)", ""], ["latest", "Latest low", ""],
+    ...order.map((d) => [`wd${d}`, WD[d], "hmh", d]),
+    ["buyDay", "Buy", ""], ["sellDay", "Sell", ""], ["swing", "Swing", ""], ["profit", "Flip / unit", ""],
+    ["weeks", "Weeks", ""], ["qty", "Median qty", ""], ["sell_rate", "Sells/day", ""]];
+  const head = el("tr", {}, ...cols.map(([k, label, cls, d]) => {
+    const isWd = cls === "hmh";
+    const th = el("th", { class: ["sortable", isWd ? "" : cls, k === sk.key ? "sorted" : "", k === sk.key && sk.asc ? "asc" : "",
+      isWd && reset && WD[d] === reset ? "reset" : ""].filter(Boolean).join(" "), text: label, tabindex: 0,
+      title: isWd && reset && WD[d] === reset ? "raid reset day" : null,
+      "aria-sort": k === sk.key ? (sk.asc ? "ascending" : "descending") : "none" });
+    const go = () => { state.cySort = { key: k, asc: sk.key === k ? !sk.asc : (k === "name" || k === "cat" || isWd) }; renderCycles(); };
+    th.addEventListener("click", go);
+    th.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
+    return th;
+  }));
+  const body = el("tbody");
+  for (const o of shown) {
+    const tr = el("tr", { tabindex: 0, class: o.key === state.sel ? "sel" : null }); tr.dataset.key = o.key;
+    tr.append(el("td", { class: "l name", text: o.name, title: o.name }), el("td", { class: "l", text: o.cat }),
+      el("td", { text: money(o.base) }), el("td", { text: money(o.latest) }));
+    for (const d of order) {
+      const w = o.st.wd[d];
+      const span = w.idx == null ? el("span", { class: "none", text: "" })
+        : el("span", { class: w.n < f.weeks ? "weak" : null, style: w.n < f.weeks ? null : heatStyle(w.idx - 1), text: pctText(w.idx - 1) });
+      tr.append(el("td", { class: "hm", title: w.idx == null ? `${WD[d]}: not scanned` :
+        `${WD[d]}: ${pctText(w.idx - 1)} vs that week, ${w.n} week${w.n > 1 ? "s" : ""} (${w.obs.map((x) => iso(x.day).slice(5)).join(", ")})` }, span));
+    }
+    const dayCell = (d) => el("td", { text: d == null ? "" : WD[d] });
+    tr.append(dayCell(o.buyDay), dayCell(o.sellDay), el("td", { text: o.swing == null ? "" : (o.swing * 100).toFixed(0) + "%" }),
+      el("td", { class: o.profit > 0 ? "pos" : null, text: money(o.profit), title: o.fl && o.fl.dep == null ? "no vendor price: deposit not counted" : null }),
+      el("td", { text: o.weeks ? String(o.weeks) : "" }),
+      el("td", { text: o.qty == null ? "" : Math.round(o.qty).toLocaleString("en-US") }),
+      el("td", { text: o.sell_rate == null ? "" : Math.round(o.sell_rate * 100) + "%" }));
+    tr.addEventListener("click", () => selectSeries(o.key, true));
+    tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") selectSeries(o.key, true); });
+    body.append(tr);
+  }
+  $("cy").replaceChildren(el("thead", {}, head), body);
+  if (!shown.length) body.append(el("tr", {}, el("td", { class: "l", colspan: cols.length, text: "Nothing matches. Tick more categories or lower the minimums." })));
+  // How much weekly evidence exists at all on this AH
+  const full = ahData().coverage.filter((c) => c[0] >= TODAY - CY.window && c[1] >= 1000).map((c) => new Date(c[0] * 86400000).getUTCDay());
+  const per = order.map((d) => `${WD[d]} ${full.filter((x) => x === d).length}`).join(" · ");
+  const maxW = Math.max(0, ...order.map((d) => full.filter((x) => x === d).length));
+  $("cy-warn").textContent = `Full scans in the last ${CY.window} days, per weekday: ${per}. ` + (maxW < 4
+    ? "That is too few weeks to trust any weekday pattern yet: one odd day decides it. Scan the AH every day (morning and evening is better) and this fills in by itself; around 4 weeks per weekday is where patterns start to mean something."
+    : "Patterns seen on 4+ weeks are worth testing with small trades; still check the chart.");
+}
+function drawLegend() {
+  const set = (id, pct) => { const e = $(id); e.setAttribute("style", heatStyle(pct)); };
+  set("lg-n3", -0.12); set("lg-n2", -0.07); set("lg-n1", -0.03); set("lg-0", 0); set("lg-p1", 0.03); set("lg-p2", 0.07); set("lg-p3", 0.12);
+}
+
+function drawWeekday(key) {
+  const box = $("wd-chart"); box.replaceChildren();
+  const st = cycleStats(key);
+  const order = wdOrder();
+  if (!st || !st.wd.some((w) => w.n)) { box.append(el("div", { class: "empty", text: "Not enough days close together to compare weekdays" })); return; }
+  const minW = cyFilters().weeks;
+  const w = box.clientWidth || 420, h = 170, m = { l: 44, r: 8, t: 10, b: 24 };
+  const vals = st.wd.flatMap((d) => d.obs.map((o) => o.r - 1));
+  const ext = Math.max(0.05, ...vals.map(Math.abs)) * 1.15;
+  const t = linTicks(-ext, ext, 4), lim = Math.max(Math.abs(t.lo), Math.abs(t.hi));
+  const y = (v) => m.t + (1 - (v + lim) / (2 * lim)) * (h - m.t - m.b);
+  const band = (w - m.l - m.r) / 7, x = (i) => m.l + band * (i + 0.5), bw = Math.min(24, band * 0.5);
+  const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, height: h, role: "img", "aria-label": "Price by weekday versus the surrounding week" });
+  for (const v of t.ticks) {
+    svg.append(el("line", { class: Math.abs(v) < 1e-9 ? "zero" : "gridline", x1: m.l, x2: w - m.r, y1: y(v), y2: y(v) }));
+    svg.append(el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end", text: Math.abs(v) < 1e-9 ? "0%" : pctText(v) }));
+  }
+  const tip = tipFor(box);
+  order.forEach((d, i) => {
+    const wd = st.wd[d], cx = x(i);
+    svg.append(el("text", { x: cx, y: h - m.b + 16, "text-anchor": "middle", text: WD[d] }));
+    if (wd.idx == null) return;
+    const v = wd.idx - 1, y0 = y(0), y1 = y(v), r = Math.min(4, bw / 2, Math.abs(y1 - y0));
+    const top = Math.min(y0, y1), bot = Math.max(y0, y1);
+    // rounded end away from the zero line
+    const path = v >= 0
+      ? `M${cx - bw / 2},${bot}V${top + r}Q${cx - bw / 2},${top} ${cx - bw / 2 + r},${top}H${cx + bw / 2 - r}Q${cx + bw / 2},${top} ${cx + bw / 2},${top + r}V${bot}Z`
+      : `M${cx - bw / 2},${top}V${bot - r}Q${cx - bw / 2},${bot} ${cx - bw / 2 + r},${bot}H${cx + bw / 2 - r}Q${cx + bw / 2},${bot} ${cx + bw / 2},${bot - r}V${top}Z`;
+    svg.append(el("path", { class: `bar ${v < 0 ? "neg" : "posv"}`, d: path, opacity: wd.n < minW ? 0.4 : null }));
+    for (const o of wd.obs) svg.append(el("circle", { class: "obs", cx: cx + bw / 2 + 7, cy: y(o.r - 1), r: 4 }));
+    const hit = el("rect", { class: "hit", x: cx - band / 2, y: m.t, width: band, height: h - m.t - m.b, tabindex: 0,
+      "aria-label": `${WD[d]} ${pctText(v)}, ${wd.n} weeks` });
+    const show = (px, py) => tip.show(px, py, `${WD[d]} · ${wd.n} week${wd.n > 1 ? "s" : ""}${wd.n < minW ? " (too few)" : ""}`,
+      [["median vs that week", pctText(v), true], ...wd.obs.map((o) => [iso(o.day), `${pctText(o.r - 1)} · ${money(o.lo)}`])]);
+    hit.addEventListener("pointermove", (ev) => { const b = box.getBoundingClientRect(); show(ev.clientX - b.left, ev.clientY - b.top); });
+    hit.addEventListener("focus", () => show(cx, y1));
+    hit.addEventListener("pointerleave", () => tip.hide()); hit.addEventListener("blur", () => tip.hide());
+    svg.append(hit);
+  });
+  box.append(svg);
+}
+
+function drawHod(key) {
+  const box = $("hod-chart"); box.replaceChildren();
+  const hd = ahData().hod && ahData().hod[key];
+  const pts = hd ? hd[0].map((v, hr) => ({ hr, v, n: hd[1][hr] })).filter((p) => p.v != null && p.n > 0) : [];
+  if (pts.length < 3) { box.append(el("div", { class: "empty", text: "No hourly prices from ForeverForge for this item" })); return; }
+  const w = box.clientWidth || 420, h = 170, m = { l: 56, r: 8, t: 10, b: 24 };
+  const lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
+  const t = linTicks(lo * 0.95, hi * 1.05 || 1, 3);
+  const y = (v) => m.t + (1 - (v - t.lo) / ((t.hi - t.lo) || 1)) * (h - m.t - m.b);
+  const x = (hr) => m.l + (hr / 23) * (w - m.l - m.r);
+  const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, height: h, role: "img", "aria-label": "Average lowest price by hour of day" });
+  for (const v of t.ticks) {
+    svg.append(el("line", { class: "gridline", x1: m.l, x2: w - m.r, y1: y(v), y2: y(v) }));
+    svg.append(el("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end", text: moneyTick(v) }));
+  }
+  svg.append(el("line", { class: "axisline", x1: m.l, x2: w - m.r, y1: h - m.b, y2: h - m.b }));
+  for (const hr of [0, 6, 12, 18, 23]) svg.append(el("text", { x: x(hr), y: h - m.b + 16, "text-anchor": "middle", text: `${String(hr).padStart(2, "0")}:00` }));
+  // line only between neighbouring hours; isolated hours are just dots
+  let run = [];
+  const flush = () => { if (run.length > 1) svg.append(el("path", { class: "ln", d: "M" + run.map((p) => `${x(p.hr)},${y(p.v)}`).join("L") })); run = []; };
+  for (const p of pts) { if (run.length && p.hr - run[run.length - 1].hr > 1) flush(); run.push(p); }
+  flush();
+  const tip = tipFor(box);
+  for (const p of pts) {
+    svg.append(el("circle", { class: "dot", cx: x(p.hr), cy: y(p.v), r: 4 }));
+    const hw = (w - m.l - m.r) / 23;
+    const hit = el("rect", { class: "hit", x: x(p.hr) - hw / 2, y: m.t, width: hw, height: h - m.t - m.b, tabindex: 0,
+      "aria-label": `${p.hr}:00 ${money(p.v)}` });
+    const show = (px, py) => tip.show(px, py, `${String(p.hr).padStart(2, "0")}:00 to ${String(p.hr).padStart(2, "0")}:59`,
+      [["average low", money(p.v), true], ["samples", String(p.n)]]);
+    hit.addEventListener("pointermove", (ev) => { const b = box.getBoundingClientRect(); show(ev.clientX - b.left, ev.clientY - b.top); });
+    hit.addEventListener("focus", () => show(x(p.hr), y(p.v)));
+    hit.addEventListener("pointerleave", () => tip.hide()); hit.addEventListener("blur", () => tip.hide());
+    svg.append(hit);
+  }
+  box.append(svg);
+  const tot = pts.reduce((s, p) => s + p.n, 0);
+  $("hod-title").textContent = `By hour of day (ForeverForge, your PC's time, last 14 days, ${tot} samples)`;
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  localStorage.setItem("ahdash-tab", tab);
+  $("tab-buylow").setAttribute("aria-selected", String(tab === "buylow"));
+  $("tab-cycles").setAttribute("aria-selected", String(tab === "cycles"));
+  $("buylow-card").hidden = tab !== "buylow";
+  $("cycles-card").hidden = tab !== "cycles";
+  if (tab === "cycles") renderCycles();
+}
+function initCycles() {
+  for (const [i, n] of CY.cats.entries()) {
+    const cb = el("input", { type: "checkbox", value: i });
+    cb.checked = CY.default_on.includes(n);
+    cb.addEventListener("change", renderCycles);
+    $("cy-cats").append(el("label", {}, cb, n));
+  }
+  $("cy-max").value = money(CY.max_median).replace(/ /g, "").replace(/00s00c$/, "");
+  $("cy-weeks").value = CY.min_weeks;
+  $("cy-reset").value = localStorage.getItem("ahdash-reset") ?? (CY.reset || "");
+  for (const id of ["cy-max", "cy-weeks", "cy-swing"]) $(id).addEventListener("input", renderCycles);
+  $("cy-reset").addEventListener("change", () => { localStorage.setItem("ahdash-reset", $("cy-reset").value); renderCycles(); if (state.sel) drawWeekday(state.sel); });
+  $("tab-buylow").addEventListener("click", () => setTab("buylow"));
+  $("tab-cycles").addEventListener("click", () => setTab("cycles"));
+  drawLegend();
+}
+
 // ---------------------------------------------------------------- wiring
-function renderAll() { renderTable(); renderItem(); renderCoverage(); }
+function renderAll() { renderTable(); renderItem(); renderCoverage(); renderCycles(); }
 function init() {
   const d = DATA.defaults;
   for (const a of DATA.ahs) $("f-ah").append(el("option", { value: a.key, text: a.key }));
@@ -622,7 +955,8 @@ function init() {
   const li = DATA.last_ingest;
   $("fresh").textContent = `Built ${fmtTime(DATA.generated_at)} · last ingest with new data ${li ? fmtTime(li.started_at) : "never"}`;
   $("f-ah").addEventListener("change", () => { state.ah = $("f-ah").value; state.sel = null; renderAll(); });
-  for (const id of ["f-days", "f-med", "f-qty", "f-age", "f-dur"]) $(id).addEventListener("input", () => renderTable());
+  for (const id of ["f-days", "f-med", "f-qty", "f-age", "f-dur"]) $(id).addEventListener("input", () => { renderTable(); renderCycles(); });
+  initCycles();
   $("f-search").addEventListener("input", doSearch);
   $("f-search").addEventListener("focus", doSearch);
   document.addEventListener("click", (ev) => { if (!ev.target.closest(".search")) $("suggest").hidden = true; });
@@ -639,6 +973,7 @@ function init() {
   if (!DATA.ahs.length) { document.querySelector(".wrap").append(el("div", { class: "empty", text: "No price data yet: run ah_ingest.py" })); return; }
   const shown = renderTable();
   if (shown.length) state.sel = shown[0].key;
+  setTab(localStorage.getItem("ahdash-tab") === "cycles" ? "cycles" : "buylow");
   renderItem(); renderCoverage();
   document.querySelectorAll("#bl tbody tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.key === state.sel));
 }

@@ -58,7 +58,7 @@ python ah_report.py buylow                       # latest low vs median of earli
 python ah_report.py buylow --min-days 5 --min-median 1g --min-qty 5 --sort profit
 python ah_report.py volatility                   # robust dispersion, spread, CV
 python ah_report.py margin --item 2840 --qty 20  # one item; defaults buy=latest, sell=median
-python ah_report.py margin --item "copper bar" --buy 30s --sell 45s --qty 20 --duration 48
+python ah_report.py margin --item "copper bar" --buy 30s --sell 45s --qty 20 --duration 24
 python ah_report.py margin                       # margin for the whole buy-low list
 python ah_report.py stale                        # gone from the latest full scan
 python ah_report.py stale --days 14              # not seen for 14+ days
@@ -97,16 +97,20 @@ These are in `config.json` under `fees`.
 | | faction AH | Blackwater (neutral) |
 |---|---|---|
 | cut on sale | 5% | 15% |
-| deposit (12/24/48 h), share of vendor sell price | 5% / 20% / 60% | 25% / 100% / 300% |
+| deposit (2/8/24 h), share of vendor sell price | 5% / 20% / 60% | 25% / 100% / 300% |
 
 The deposit is `floor(vendor price x qty x ratio)`, at least 1 copper, and
 is refunded if the auction does not sell.
 
 - The 5%/15% cut is from a measurement of 8,149 sales (wowfah.com).
-- The faction 12 h and 24 h deposit ratios match 41 of your 42 recorded
+- Auction lengths are 2, 8 and 24 hours. Your expired auctions came back
+  exactly 2.0 h (deposit 5%) and 8.0 h (deposit 20%) after posting. The
+  24 h length is inferred: the game reports a 60% deposit for the third
+  length (ForeverForge measures it), which is 3x the 8 h rate.
+- The faction 2 h and 8 h deposit ratios match 41 of your 42 recorded
   deposits. The one exception showed the 1 copper minimum.
-- The 48 h and Blackwater deposit ratios come from a guide and have not
-  been checked against your own posts yet.
+- The Blackwater deposit ratios come from a guide and have not been
+  checked against your own posts yet.
 
 Vendor prices come from TradeSkillMaster's item cache, which covers 7,362
 items. Items without a vendor price show "no vendor price: deposit not
@@ -136,6 +140,23 @@ current: just reload the page. It holds item prices only, but keep it local all 
   chart it. Sorting by "Below" puts cheap junk that crashed from a few gold to 1s on top.
 - **Search** any item with prices, by name or item ID.
 - **Scan coverage**: items priced per day, to see gaps in your scans.
+- **Weekly cycles** tab: materials and consumables (cloth, leather, metal & stone, herbs, potions,
+  elixirs, flasks by default; elemental, enchanting, gems, meat, food, bandages, scrolls as extra
+  chips). Categories are the AH's own, from the class/subclass in TradeSkillMaster's item cache
+  (`cycles.categories` in `config.json`). For each item:
+  - a weekday heatmap: that weekday's low divided by the median low of the days around it (within
+    3 days, else 7), median over the weeks seen. Dividing by the surrounding week keeps a slow
+    trend from looking like a weekday effect. Blue = cheaper than usual, red = dearer; striped =
+    seen on fewer weeks than the minimum.
+  - buy day, sell day, swing, and flip profit per unit (bought at the 14-day usual price on the buy
+    day, sold on the sell day, after cut and deposit).
+  - set the raid reset day to mark that column and start the week there.
+  - the item panel adds a weekday chart (each week as a dot) and ForeverForge's hour-of-day price
+    (your PC's local time, last 14 days).
+
+  The board is only as good as the scan history. On 2026-12-07 there were full scans on 10 days:
+  2 Tuesdays, 2 Wednesdays, 2 Thursdays and 1 of each other weekday. That is noise, and the page
+  says so. Scan every day and patterns start to mean something after about 4 weeks per weekday.
 - Light and dark follow the system; the Theme button overrides it.
 
 ## Database schema (`wow_ah.sqlite`)

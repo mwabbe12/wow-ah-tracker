@@ -41,6 +41,22 @@ def build_data(con, cfg):
         "outlier_cap": cfg.get("outlier_cap_copper"),
         "ahs": [], "names": {}, "vendor": {}, "suffix_names": {},
     }
+    cyc = cfg.get("cycles", {})
+    cat_list = list(cyc.get("categories", {}).items())  # [(name, [class, subclass])]
+    data["cycles"] = {
+        "cats": [n for n, _ in cat_list],
+        "default_on": cyc.get("default_on", [n for n, _ in cat_list]),
+        "reset": cyc.get("raid_reset_weekday"),
+        "window": cyc.get("window_days", 56),
+        "min_weeks": cyc.get("min_weeks", 2),
+        "max_median": cyc.get("max_median_copper", 1000000),
+    }
+    cat_of_class = {tuple(cs): i for i, (_, cs) in enumerate(cat_list)}
+    data["cat"] = {}  # item_id -> index into cycles.cats
+    for r in con.execute("SELECT item_id, item_class, item_subclass FROM items WHERE item_subclass IS NOT NULL"):
+        i = cat_of_class.get((r["item_class"], r["item_subclass"]))
+        if i is not None:
+            data["cat"][r["item_id"]] = i
     last = con.execute("SELECT ingest_id, started_at, status FROM ingest_log "
                        "WHERE files_ingested > 0 ORDER BY ingest_id DESC LIMIT 1").fetchone()
     data["last_ingest"] = dict(last) if last else None
@@ -78,9 +94,20 @@ def build_data(con, cfg):
         coverage = [list(r) for r in con.execute(
             "SELECT day, COUNT(*), SUM(source = 'ff'), SUM(source = 'auctionator'), SUM(source = 'cj') "
             "FROM daily_best WHERE ah_id = ? GROUP BY day ORDER BY day", (ah_id,))]
+        # Hour-of-day profile (ForeverForge, your PC's local hour) for category items only.
+        hod = {}
+        for r in con.execute("SELECT item_id, hour, avg_low, samples FROM hour_profile "
+                             "WHERE ah_id = ? AND suffix = 0 ORDER BY item_id, hour", (ah_id,)):
+            if r["item_id"] not in data["cat"]:
+                continue
+            h = hod.setdefault(f"{r['item_id']}:0", [[None] * 24, [0] * 24])
+            if 0 <= r["hour"] < 24:
+                h[0][r["hour"]] = round(r["avg_low"]) if r["avg_low"] is not None else None
+                h[1][r["hour"]] = r["samples"]
         scan = con.execute("SELECT MAX(scan_at) FROM scan WHERE ah_id = ? AND kind = 'full'", (ah_id,)).fetchone()[0]
         data["ahs"].append({"key": ah["ah_key"], "kind": ah["kind"], "series": series, "rates": rates,
-                            "cand_cols": cols, "cand": cand, "coverage": coverage, "last_scan": scan})
+                            "cand_cols": cols, "cand": cand, "coverage": coverage, "last_scan": scan,
+                            "hod": hod})
     for r in con.execute("SELECT item_id, name, vendor_sell FROM items"):
         if r["item_id"] in used_items:
             if r["name"]:

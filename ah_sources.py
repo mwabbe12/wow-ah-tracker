@@ -445,7 +445,8 @@ def extract_tsm_items(buf):
         b.items.append(dict(item_id=int(m.group(1)), name=_txt(r["name"]), name_source="tsm",
                             vendor_sell=vs if isinstance(vs, int) and vs >= 0 else None,
                             max_stack=_int(r["max_stack"]), quality=_int(r["quality"]),
-                            item_class=_int(r["class_id"]), item_level=_int(r["item_level"])))
+                            item_class=_int(r["class_id"]), item_subclass=_int(r["subclass_id"]),
+                            item_level=_int(r["item_level"])))
     return b
 
 

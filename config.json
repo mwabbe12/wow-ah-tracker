@@ -27,11 +27,26 @@
     "item_link_template": "https://www.wowhead.com/classic/item={id}"
   },
 
+  "cycles": {
+    "_note": "Weekly-cycle board in the dashboard. Categories are TSM class/subclass ids (AH categories). raid_reset_weekday: Mon..Sun or null.",
+    "categories": {
+      "Cloth": [7, 5], "Leather": [7, 6], "Metal & Stone": [7, 7], "Herb": [7, 9],
+      "Potion": [0, 1], "Elixir": [0, 2], "Flask": [0, 3],
+      "Elemental": [7, 10], "Enchanting": [7, 12], "Gems & other": [7, 11],
+      "Meat & fish": [7, 8], "Food": [0, 5], "Bandage": [0, 7], "Scroll": [0, 4]
+    },
+    "default_on": ["Cloth", "Leather", "Metal & Stone", "Herb", "Potion", "Elixir", "Flask"],
+    "raid_reset_weekday": null,
+    "window_days": 56,
+    "min_weeks": 2,
+    "max_median_copper": 1000000
+  },
+
   "fees": {
-    "_source": "Cut: 5% faction / 15% neutral (Blackwater), wowfah.com measured 8,149 sales. Deposit = floor(vendor sell price x qty x ratio), at least 1c; faction 12h/24h ratios match 41 of 42 of your own deposits (my_deposits, 2026-12-07). 48h and neutral ratios are from a guide only.",
-    "default_duration_hours": 24,
+    "_source": "Cut: 5% faction / 15% neutral (Blackwater), wowfah.com measured 8,149 sales. Deposit = floor(vendor sell price x qty x ratio), at least 1c; faction 2h/8h ratios match 41 of 42 of your own deposits (my_deposits, 2026-12-07); auction lengths 2h and 8h timed from expired-auction mail; 24h ratio measured in game by ForeverForge (depositRatio slot 3), its length inferred. Neutral ratios are from a guide only.",
+    "default_duration_hours": 8,
     "min_deposit_copper": 1,
-    "faction": {"cut": 0.05, "deposit_ratio": {"12": 0.05, "24": 0.20, "48": 0.60}},
-    "neutral": {"cut": 0.15, "deposit_ratio": {"12": 0.25, "24": 1.00, "48": 3.00}}
+    "faction": {"cut": 0.05, "deposit_ratio": {"2": 0.05, "8": 0.20, "24": 0.60}},
+    "neutral": {"cut": 0.15, "deposit_ratio": {"2": 0.25, "8": 1.00, "24": 3.00}}
   }
 }

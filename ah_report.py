@@ -2,7 +2,7 @@
 
   python ah_report.py buylow      [--min-days N] [--min-median 5s] [--max-age D] [--top N]
   python ah_report.py volatility  [--sort qcd|spread|cv]
-  python ah_report.py margin      --item 2840 [--buy 1s] [--sell 2s] [--qty 20] [--duration 24]
+  python ah_report.py margin      --item 2840 [--buy 1s] [--sell 2s] [--qty 20] [--duration 8]
   python ah_report.py margin      (no --item: margin for the buy-low list)
   python ah_report.py stale       [--days N]  (default: items gone from the latest full scan)
   python ah_report.py dow
@@ -398,7 +398,7 @@ def main(argv=None):
     p.add_argument("--buy", help="buy price per unit (default: latest low)")
     p.add_argument("--sell", help="sell price per unit (default: median of earlier days)")
     p.add_argument("--qty", type=int)
-    p.add_argument("--duration", type=int, help="auction hours: 12, 24 or 48")
+    p.add_argument("--duration", type=int, help="auction hours: 2, 8 or 24")
     p.add_argument("--max-age", type=int)
     p.add_argument("--min-qty", type=float)
     p.add_argument("--sort", choices=["pct", "profit"], default="pct")
